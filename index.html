@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Давай встречаться</title>
+<meta name="claude:search" content="Анимированное объёмное сердце из фразы «Давай встречаться» на разных языках. Сердце собирается из слов на тёмно-малиновом фоне и вращается; его можно вращать пальцем, касание приближает. Animated word-cloud heart, love confession.">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#24000d;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab;background:radial-gradient(circle at 50% 45%,#a80f4a,#5a0524 48%,#1c000a)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Сердце из слов «Давай встречаться»"></canvas>
+<script>
+const P=[["Давай встречаться","Русский"],["我们交往吧","中文"],["Wil je verkering met me?","Nederlands"],["付き合ってください","日本語"],["Vill du bli ihop med mig?","Svenska"],["우리 사귈래?","한국어"],["Budeš se mnou chodit?","Čeština"],["Will you go out with me?","English"],["Járnál velem?","Magyar"],["هل تواعدني؟","العربية"],["Vil du være kærester med mig?","Dansk"],["Θα βγεις μαζί μου;","Ελληνικά"],["Quer namorar comigo?","Português"],["เป็นแฟนกันนะ","ไทย"],["Tu veux sortir avec moi ?","Français"],["Mình hẹn hò nhé?","Tiếng Việt"],["Chodź ze mną na randkę","Polski"],["Mau jadi pacarku?","Bahasa Indonesia"],["Давай зустрічатися","Українська"],["Vrei să fim împreună?","Română"],["Benimle çıkar mısın?","Türkçe"],["¿Quieres salir conmigo?","Español"],["Vil du bli kjæresten min?","Norsk"],["Давай сустракацца","Беларуская"],["Vuoi uscire con me?","Italiano"],["Aletaanko seurustella?","Suomi"],["Hoćeš li hodati sa mnom?","Hrvatski"],["Willst du mit mir gehen?","Deutsch"],["Budeš so mnou chodiť?","Slovenčina"],["Ще излизаш ли с мен?","Български"]];
+const c=document.getElementById('c'),x=c.getContext('2d'),font=s=>`italic ${s}px "EB Garamond",Georgia,serif`;
+const cols=['#ffe3e8','#ff9bab','#ff4d68','#e81e45','#ffc4cd'];
+let W,H,d,zoom=1,target=1;
+function size(){d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d}
+size();addEventListener('resize',size);
+// Точки внутри объёмного сердца
+const pts=[];
+while(pts.length<750){
+ const a=Math.random()*2.6-1.3,b=Math.random()*2.6-1.2,z=Math.random()*1.4-.7;
+ const q=a*a+2.25*z*z+b*b-1;
+ if(q*q*q-a*a*b*b*b-.1125*z*z*b*b*b>0)continue;
+ const i=pts.length,ru=i%P.length==0;
+ pts.push({x:a,y:-b,z,t:P[i%P.length][0],col:cols[i%5],s:ru?1.25:1,
+  sx:(Math.random()-.5)*7,sy:(Math.random()-.5)*7,sz:(Math.random()-.5)*7});
+}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Каждое слово рисуется один раз в картинку: кадры дешёвые, буквы не дрожат
+const cache=new Map();
+function build(){
+ cache.clear();
+ pts.forEach(p=>{
+  const key=p.t+p.col;
+  if(!cache.has(key)){
+   const s=document.createElement('canvas'),g=s.getContext('2d');
+   g.font=font(48);s.width=Math.ceil(g.measureText(p.t).width)+16;s.height=72;
+   g.font=font(48);g.textAlign='center';g.textBaseline='middle';g.fillStyle=p.col;g.fillText(p.t,s.width/2,36);
+   cache.set(key,s);
+  }
+  p.img=cache.get(key);
+ });
+}
+let yaw=0,pitch=0,vy=0,vx=0,drag=null,moved=0,t=0,last;
+c.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,t:e.timeStamp};moved=vx=vy=0;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{
+ if(!drag)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y,dt=Math.max(e.timeStamp-drag.t,8)/1000;
+ moved+=Math.abs(dx)+Math.abs(dy);
+ yaw+=dx*.008;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.006));
+ vy=dx*.008/dt;vx=-dy*.006/dt;drag={x:e.clientX,y:e.clientY,t:e.timeStamp};
+};
+c.onpointerup=e=>{
+ if(drag&&e.timeStamp-drag.t>80)vx=vy=0;
+ if(drag&&moved<8)target=target>1?1:2.2;
+ drag=null;
+};
+c.onpointercancel=()=>drag=null;
+function draw(now){
+ const dt=Math.min((now-(last??now))/1000,.05);last=now;t+=dt;
+ if(!drag){
+  yaw+=(vy+(still?0:.3))*dt;
+  pitch=Math.max(-1.2,Math.min(1.2,pitch+vx*dt));
+  const fade=Math.exp(-2.5*dt);vy*=fade;vx*=fade;
+  pitch*=Math.exp(-.5*dt);
+ }
+ zoom+=(target-zoom)*(1-Math.exp(-3*dt));
+ const k=still?1:1-Math.pow(1-Math.min(t/3.5,1),3);
+ const R=Math.min(W*.39,H*.3),cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const beat=still?1:1+.03*Math.pow(Math.max(0,Math.sin(t*4.2)),6);
+ x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);
+ for(const p of pts){
+  const px=p.sx+(p.x-p.sx)*k,py=p.sy+(p.y-p.sy)*k,pz=p.sz+(p.z-p.sz)*k;
+  const Z=pz*cs-px*sn;
+  p.X=px*cs+pz*sn;p.Y=py*cp-Z*sp;p.Z=py*sp+Z*cp;
+ }
+ pts.sort((m,n)=>m.Z-n.Z);
+ for(const p of pts){
+  const f=3.5/Math.max(3.5-p.Z,.6),m=R*f*zoom*beat,q=Math.max(5,R*.062*p.s*f*Math.sqrt(zoom))/48;
+  const w=p.img.width*q,h=p.img.height*q;
+  x.globalAlpha=Math.max(.2,Math.min(1,.65+p.Z*.5));
+  x.drawImage(p.img,W/2+p.X*m-w/2,H*.43+p.Y*m-h/2,w,h);
+ }
+ const n=Math.floor(t/2.8),i=n%P.length;
+ x.globalAlpha=Math.min(1,Math.sin(Math.PI*((t/2.8)%1))*2);
+ x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff3f4';
+ const s=Math.min(W*.095,44);x.font=font(s);
+ const w=x.measureText(P[i][0]).width;if(w>W*.9)x.font=font(s*W*.9/w);
+ x.fillText(P[i][0],W/2,H*.82);
+ x.font=font(16);x.fillText(P[i][1],W/2,H*.82+34);
+ x.globalAlpha=1;
+ requestAnimationFrame(draw);
+}
+document.fonts.load(font(48)).catch(()=>{}).finally(()=>{build();requestAnimationFrame(draw)});
+</script>
+</body>
+</html>
